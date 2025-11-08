@@ -1,0 +1,266 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>짱구와 과일 게임</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #f8e8d8;
+            background-image: url('https://www.transparenttextures.com/patterns/wood-pattern.png');
+            background-size: cover;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        .fruit, .trash {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+        }
+
+        .fruit {
+            background-color: #ff6347; /* 사과 색상 */
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .trash {
+            background-color: #696969; /* 쓰레기 색상 (회색) */
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .basket {
+            position: absolute;
+            width: 90px;
+            height: 90px;
+            background-color: #f4a300; /* 바구니 색상 */
+            border-radius: 20%;
+            bottom: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .score, .level, .timer {
+            position: absolute;
+            top: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .score {
+            left: 20px;
+        }
+
+        .level {
+            right: 20px;
+        }
+
+        .timer {
+            top: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .start-btn, .end-btn, .retry-btn {
+            padding: 12px 25px;
+            font-size: 20px;
+            background-color: #ff8c42;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 20px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .start-btn:hover, .end-btn:hover, .retry-btn:hover {
+            background-color: #ff6f20;
+        }
+
+        .end-btn, .retry-btn {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <div class="score">점수: <span id="score">0</span></div>
+        <div class="level">레벨: <span id="level">1</span></div>
+        <div class="timer">시간: <span id="timer">30</span>초</div>
+        <div class="basket" id="basket"></div>
+    </div>
+    <button class="start-btn" onclick="startGame()">게임 시작</button>
+    <button class="end-btn" onclick="endGame()">게임 종료</button>
+    <button class="retry-btn" onclick="retryGame()">다시 하기</button>
+
+    <script>
+        let score = 0;
+        let level = 1;
+        let fruitSpeed = 3; // 과일이 떨어지는 속도
+        let fruitInterval;
+        let trashInterval;
+        let timerInterval;
+        let timeRemaining = 30; // 제한 시간 30초
+        let gameContainer = document.querySelector(".game-container");
+        let basket = document.getElementById("basket");
+        let scoreElement = document.getElementById("score");
+        let levelElement = document.getElementById("level");
+        let timerElement = document.getElementById("timer");
+        let startButton = document.querySelector(".start-btn");
+        let endButton = document.querySelector(".end-btn");
+        let retryButton = document.querySelector(".retry-btn");
+
+        // 마우스를 따라 바구니 움직이기
+        document.addEventListener("mousemove", function(event) {
+            let mouseX = event.clientX;
+            basket.style.left = mouseX - 45 + 'px'; // 마우스 위치에 맞춰 바구니 이동
+        });
+
+        // 과일 생성 및 떨어뜨리기
+        function createFruit() {
+            let fruit = document.createElement("div");
+            fruit.classList.add("fruit");
+
+            let fruitX = Math.random() * (window.innerWidth - 50);
+            fruit.style.left = fruitX + "px";
+            fruit.style.top = "-50px"; // 화면 위에서 시작
+
+            gameContainer.appendChild(fruit);
+
+            let fruitFallInterval = setInterval(function() {
+                let fruitTop = parseFloat(fruit.style.top);
+                fruit.style.top = fruitTop + fruitSpeed + "px";
+
+                if (checkCollision(fruit)) {
+                    score++;
+                    scoreElement.textContent = `점수: ${score}`;
+                    fruit.remove();
+                    clearInterval(fruitFallInterval);
+                }
+
+                if (fruitTop > window.innerHeight) {
+                    score--;
+                    scoreElement.textContent = `점수: ${score}`; // 점수 -1
+                    fruit.remove();
+                    clearInterval(fruitFallInterval);
+                }
+            }, 30); // 과일 떨어지는 속도 (30ms마다 떨어짐)
+        }
+
+        // 쓰레기 생성 및 떨어뜨리기 (과일과 같은 속도로 수정)
+        function createTrash() {
+            let trash = document.createElement("div");
+            trash.classList.add("trash");
+
+            let trashX = Math.random() * (window.innerWidth - 50);
+            trash.style.left = trashX + "px";
+            trash.style.top = "-50px"; // 화면 위에서 시작
+
+            gameContainer.appendChild(trash);
+
+            let trashFallInterval = setInterval(function() {
+                let trashTop = parseFloat(trash.style.top);
+                trash.style.top = trashTop + fruitSpeed + "px"; // 쓰레기가 과일과 동일한 속도로 떨어짐
+
+                if (checkCollision(trash)) {
+                    score -= 1; // 쓰레기를 받으면 점수 -1
+                    scoreElement.textContent = `점수: ${score}`;
+                    trash.remove();
+                    clearInterval(trashFallInterval);
+                }
+
+                if (trashTop > window.innerHeight) {
+                    trash.remove();
+                    clearInterval(trashFallInterval);
+                }
+            }, 30); // 쓰레기 떨어지는 속도 (30ms마다 떨어짐)
+        }
+
+        // 과일과 바구니의 충돌 체크 함수
+        function checkCollision(fruit) {
+            let fruitRect = fruit.getBoundingClientRect();
+            let basketRect = basket.getBoundingClientRect();
+
+            return (
+                fruitRect.left < basketRect.right &&
+                fruitRect.right > basketRect.left &&
+                fruitRect.top < basketRect.bottom &&
+                fruitRect.bottom > basketRect.top
+            );
+        }
+
+        // 레벨 업 함수 (레벨을 더 빠르게 상승시키도록 수정)
+        function levelUp() {
+            if (score >= level * 5) {  // 레벨 업 기준을 낮춰 레벨을 더 빨리 올리도록 설정
+                level++;
+                levelElement.textContent = `레벨: ${level}`;
+                fruitSpeed += 1; // 레벨이 올라갈 때마다 과일 속도 증가
+            }
+        }
+
+        // 제한 시간 카운트다운
+        function updateTimer() {
+            if (timeRemaining > 0) {
+                timeRemaining--;
+                timerElement.textContent = `시간: ${timeRemaining}초`;
+            } else {
+                endGame();
+            }
+        }
+
+        // 과일과 쓰레기 생성 주기 설정
+        function startGame() {
+            score = 0;
+            level = 1;
+            timeRemaining = 30;
+            fruitSpeed = 3;
+            scoreElement.textContent = `점수: ${score}`;
+            levelElement.textContent = `레벨: ${level}`;
+            timerElement.textContent = `시간: ${timeRemaining}초`;
+            startButton.style.display = "none"; // 게임 시작 버튼 숨기기
+            endButton.style.display = "block"; // 게임 종료 버튼 보이기
+            retryButton.style.display = "none"; // 다시 하기 버튼 숨기기
+            fruitInterval = setInterval(createFruit, 1500); // 1.5초마다 과일 생성
+            trashInterval = setInterval(createTrash, 3000); // 3초마다 쓰레기 생성
+            timerInterval = setInterval(updateTimer, 1000); // 1초마다 타이머 업데이트
+        }
+
+        // 게임 종료
+        function endGame() {
+            clearInterval(fruitInterval);
+            clearInterval(trashInterval);
+            clearInterval(timerInterval);
+            alert("게임 종료! 최종 점수: " + score + " (레벨: " + level + ")");
+            startButton.style.display = "block"; // 게임 시작 버튼 다시 보이기
+            endButton.style.display = "none"; // 게임 종료 버튼 숨기기
+            retryButton.style.display = "block"; // 다시 하기 버튼 보이기
+        }
+
+        // 다시 하기
+        function retryGame() {
+            location.reload(); // 페이지를 새로고침하여 게임 다시 시작
+        }
+
+        // 레벨을 계속 확인하며 난이도 증가
+        setInterval(levelUp, 500); // 0.5초마다 레벨 확인
+    </script>
+
+</body>
+</html>
